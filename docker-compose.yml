@@ -1,0 +1,19 @@
+# ==============================================================================
+# 🌌 AI FACTORY: QCA Pipeline MetaGenerative “AI Driven Forge Lab”
+# ==============================================================================
+version: '3.8'
+
+services:
+  reddit-analyzer-api:
+    build: 
+      context: ./src/RedditAnalyzer
+      dockerfile: Dockerfile
+    container_name: qca-reddit-analyzer
+    ports:
+      - "8080:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+    volumes:
+      # Прокидаємо логи на хост-машину, щоб їх можна було читати без заходу в контейнер
+      - ./logs:/app/logs 
+    restart: unless-stopped

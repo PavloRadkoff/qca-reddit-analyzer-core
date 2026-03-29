@@ -1,0 +1,9 @@
+@"
+bin/
+obj/
+logs/
+.vs/
+.vscode/
+out.log
+*.user
+"@ | Out-File -FilePath .gitignore -Encoding utf8

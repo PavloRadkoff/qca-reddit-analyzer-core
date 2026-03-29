@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QCA Forge: Reddit Analyzer</title>
+    <style>
+        :root { --bg: #0d1117; --surface: #161b22; --text: #c9d1d9; --accent: #58a6ff; --border: #30363d; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--bg); color: var(--text); padding: 2rem; max-width: 800px; margin: 0 auto; }
+        h1 { color: var(--accent); border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; }
+        .card { background: var(--surface); padding: 1.5rem; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 1rem; }
+        input, button { padding: 10px; margin: 5px 0; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--text); width: calc(100% - 22px); }
+        button { background: var(--accent); color: #000; font-weight: bold; cursor: pointer; transition: 0.2s; border: none; width: 100%; margin-top: 15px; }
+        button:hover { opacity: 0.8; }
+        .post { background: var(--bg); padding: 10px; margin-top: 10px; border-left: 3px solid var(--accent); }
+        .badge { background: #238636; color: white; padding: 2px 6px; border-radius: 10px; font-size: 0.8rem; margin-left: 10px; }
+        #loader { display: none; color: var(--accent); margin-top: 10px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <h1>🛡️ QCA Forge: Reddit Extractor</h1>
+    
+    <div class="card">
+        <label>Сабреддіт (наприклад, r/csharp):</label>
+        <input type="text" id="subredditInput" value="r/csharp" placeholder="r/csharp">
+        
+        <label>Ключові слова (через кому):</label>
+        <input type="text" id="keywordsInput" value="release, update, help" placeholder="Наприклад: bug, error, fix">
+        
+        <label>Ліміт постів для аналізу:</label>
+        <input type="number" id="limitInput" value="25" min="1" max="100">
+
+        <button onclick="startAnalysis()">🚀 Ініціювати сканування</button>
+        <button onclick="downloadFile()" style="background: #238636; color: white;">💾 Завантажити як .json</button>
+        <div id="loader">⚙️ Обробка матриці даних...</div>
+    </div>
+
+    <div id="results"></div>
+
+    <script>
+        function getPayload() {
+            const subreddit = document.getElementById('subredditInput').value;
+            const keywords = document.getElementById('keywordsInput').value.split(',').map(k => k.trim()).filter(k => k);
+            const limit = parseInt(document.getElementById('limitInput').value);
+            
+            return { items: [{ subreddit: subreddit, keywords: keywords }], limit: limit };
+        }
+
+        async function startAnalysis() {
+            const loader = document.getElementById('loader');
+            const resultsDiv = document.getElementById('results');
+            loader.style.display = 'block';
+            resultsDiv.innerHTML = '';
+
+            try {
+                const response = await fetch('/api/analyze', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(getPayload())
+                });
+
+                if (!response.ok) throw new Error('Помилка сервера. Перевірте консоль.');
+                const data = await response.json();
+                renderResults(data);
+            } catch (error) {
+                resultsDiv.innerHTML = `<div style="color: #f85149;">❌ Помилка: ${error.message}</div>`;
+            } finally {
+                loader.style.display = 'none';
+            }
+        }
+
+        async function downloadFile() {
+            try {
+                const response = await fetch('/api/analyze/download', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(getPayload())
+                });
+
+                if (!response.ok) throw new Error('Помилка генерації файлу.');
+                
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `qca_extraction_${new Date().getTime()}.json`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+            } catch (error) {
+                alert(error.message);
+            }
+        }
+
+        function renderResults(data) {
+            const container = document.getElementById('results');
+            for (const [subreddit, posts] of Object.entries(data)) {
+                let html = `<div class="card"><h3>📂 ${subreddit} (Знайдено: ${posts.length})</h3>`;
+                if (posts.length === 0) {
+                    html += `<p style="color: #8b949e;">Збігів не знайдено.</p>`;
+                } else {
+                    posts.forEach(post => {
+                        const imgBadge = post.hasImage ? `<span class="badge">📷 Зображення</span>` : '';
+                        html += `
+                            <div class="post">
+                                <a href="${post.url}" target="_blank" style="color: var(--accent); text-decoration: none;">
+                                    <strong>${post.title}</strong>
+                                </a> ${imgBadge}
+                            </div>`;
+                    });
+                }
+                html += `</div>`;
+                container.innerHTML += html;
+            }
+        }
+    </script>
+</body>
+</html>
